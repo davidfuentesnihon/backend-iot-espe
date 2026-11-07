@@ -1,0 +1,81 @@
+version: '3.9'
+
+services:
+  # ============================================================================
+  # 1. MOTOR DE BASE DE DATOS: PostgreSQL 16 + TimescaleDB
+  # ============================================================================
+  iot_timescaledb:
+    image: timescale/timescaledb:latest-pg16
+    container_name: iot_timescaledb
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-smart_water_iot_db}
+      POSTGRES_USER: ${POSTGRES_USER:-iot_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-IotBackend2026!}
+      TZ: ${TZ:-America/Guayaquil}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - vol_pgdata_iot:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - iot_backend_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-iot_admin} -d ${POSTGRES_DB:-smart_water_iot_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ============================================================================
+  # 2. BROKER MQTT: Eclipse Mosquitto (Desacopla ingesta LoRaWAN / Simulador)
+  # ============================================================================
+  iot_mqtt_broker:
+    image: eclipse-mosquitto:2.0
+    container_name: iot_mqtt_broker
+    restart: unless-stopped
+    ports:
+      - "${MQTT_PORT:-1883}:1883"
+      - "${MQTT_WS_PORT:-9001}:9001"
+    volumes:
+      - ./mosquitto/config:/mosquitto/config:ro
+      - vol_mosquitto_logs:/mosquitto/log
+      - vol_mosquitto_data:/mosquitto/data
+    networks:
+      - iot_backend_net
+
+  # ============================================================================
+  # 3. CONSOLA DE ADMINISTRACIÓN DE BASE DE DATOS: pgAdmin 4
+  # ============================================================================
+  iot_db_admin:
+    image: dpage/pgadmin4:8
+    container_name: iot_db_admin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@iot-smartwater.local}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-Admin2026_Secure!}
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+    volumes:
+      - vol_pgadmin_data:/var/lib/pgadmin
+    networks:
+      - iot_backend_net
+    depends_on:
+      iot_timescaledb:
+        condition: service_healthy
+
+networks:
+  iot_backend_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+
+volumes:
+  vol_pgdata_iot:
+    name: vol_pgdata_iot
+  vol_mosquitto_logs:
+    name: vol_mosquitto_logs
+  vol_mosquitto_data:
+    name: vol_mosquitto_data
+  vol_pgadmin_data:
+    name: vol_pgadmin_data
