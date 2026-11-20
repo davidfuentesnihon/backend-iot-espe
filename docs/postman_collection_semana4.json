@@ -1,0 +1,152 @@
+{
+  "info": {
+    "name": "Smart Water IoT ESPE - API REST Semana 4",
+    "description": "Colección de pruebas de autenticación JWT HS256, control de roles y endpoints CRUD de usuarios, abonados y medidores (Proyecto EE-GP-0063-2026).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8080" },
+    { "key": "jwt_token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Autenticación",
+      "item": [
+        {
+          "name": "CP-01 Login Administrador (200 OK)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo_electronico\": \"admin@smartwater.local\",\n  \"password\": \"Admin2026!\"\n}"
+            },
+            "url": "{{base_url}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "CP-02 Login Clave Errónea (401 Unauthorized)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo_electronico\": \"admin@smartwater.local\",\n  \"password\": \"ClaveIncorrecta\"\n}"
+            },
+            "url": "{{base_url}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "Consultar Perfil Autenticado",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": "{{base_url}}/api/v1/auth/perfil"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Roles y Usuarios",
+      "item": [
+        {
+          "name": "Listar Roles (ADMINISTRADOR)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": "{{base_url}}/api/v1/roles"
+          }
+        },
+        {
+          "name": "Listar Usuarios (ADMINISTRADOR)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": "{{base_url}}/api/v1/usuarios"
+          }
+        },
+        {
+          "name": "Crear Usuario (ADMINISTRADOR)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{jwt_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_rol\": 2,\n  \"identificacion\": \"1710000010\",\n  \"nombres_completos\": \"Operador Campo 02\",\n  \"correo_electronico\": \"operador02@smartwater.local\",\n  \"password\": \"Operador2026!\"\n}"
+            },
+            "url": "{{base_url}}/api/v1/usuarios"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Abonados y Medidores",
+      "item": [
+        {
+          "name": "Listar Abonados (ADMIN / OPERADOR)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": "{{base_url}}/api/v1/abonados"
+          }
+        },
+        {
+          "name": "CP-07 Registrar Abonado AB-004 (201 Created)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{jwt_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo_abonado\": \"AB-004\",\n  \"identificacion\": \"1710000006\",\n  \"apellidos_nombres\": \"Salazar Quiroz María Fernanda\",\n  \"sector_zona\": \"Sector Este\",\n  \"direccion_referencia\": \"Calle Bolívar y 10 de Agosto, Casa 18\",\n  \"telefono_contacto\": \"0995556677\"\n}"
+            },
+            "url": "{{base_url}}/api/v1/abonados"
+          }
+        },
+        {
+          "name": "CP-03 / CP-05 / CP-06 Listar Medidores",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{jwt_token}}" }],
+            "url": "{{base_url}}/api/v1/medidores"
+          }
+        },
+        {
+          "name": "CP-04 Registrar Medidor (Solo ADMINISTRADOR)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{jwt_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_abonado\": 4,\n  \"id_tarifa\": 1,\n  \"dev_eui\": \"70B3D57ED0060004\",\n  \"codigo_medidor\": \"MED-PILOTO-04\",\n  \"latitud_wgs84\": -0.389100,\n  \"longitud_wgs84\": -78.520500,\n  \"altitud_msnm\": 2732.0\n}"
+            },
+            "url": "{{base_url}}/api/v1/medidores"
+          }
+        },
+        {
+          "name": "Actualizar Estado/Tarifa de Medidor",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{jwt_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_tarifa\": 2,\n  \"estado_operativo\": \"OPERATIVO\"\n}"
+            },
+            "url": "{{base_url}}/api/v1/medidores/1"
+          }
+        }
+      ]
+    }
+  ]
+}

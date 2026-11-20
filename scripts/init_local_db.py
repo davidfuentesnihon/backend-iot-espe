@@ -1,15 +1,24 @@
-import sqlite3
 import datetime
+import hashlib
 import os
+import sqlite3
 
-db_path = "/working_dir/c_7fff1534d88b2b32/backend-iot/db/smart_water_iot_local.sqlite"
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+db_path = os.path.join(BASE_DIR, "db", "smart_water_iot_local.sqlite")
 if os.path.exists(db_path):
     os.remove(db_path)
+
+
+def generar_hash_clave(clave: str, salt_hex: str) -> str:
+    salt = bytes.fromhex(salt_hex)
+    dk = hashlib.pbkdf2_hmac("sha256", clave.encode("utf-8"), salt, 100000)
+    return f"pbkdf2_sha256$100000${salt.hex()}${dk.hex()}"
+
 
 conn = sqlite3.connect(db_path)
 cur = conn.cursor()
 
-# Create SQLite-compatible schema equivalent to PostgreSQL
+# Esquema compatible con SQLite equivalente a PostgreSQL + TimescaleDB
 cur.executescript("""
 CREATE TABLE roles (
     id_rol INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -119,18 +128,31 @@ CREATE TABLE prefacturas (
 );
 """)
 
-# Insert seeds
+# Hashes PBKDF2-HMAC-SHA256 para las cuentas de prueba de la Semana 4
+hash_admin = generar_hash_clave("Admin2026!", "1a2b3c4d5e6f708192a3b4c5d6e7f801")
+hash_tecnico = generar_hash_clave("Tecnico2026!", "2b3c4d5e6f708192a3b4c5d6e7f80102")
+hash_abonado = generar_hash_clave("Abonado2026!", "3c4d5e6f708192a3b4c5d6e7f8010203")
+
 cur.executescript("""
 INSERT INTO roles (id_rol, nombre_rol, descripcion, nivel_acceso) VALUES
     (1, 'ADMINISTRADOR', 'Acceso total: gestión de usuarios, medidores, tarifas y facturación', 10),
     (2, 'OPERADOR_TECNICO', 'Monitoreo de red LoRaWAN, visualización de alertas y registro de lecturas', 5),
     (3, 'USUARIO_FINAL', 'Consulta ciudadana: visualización del consumo propio y facturas', 1);
+""")
 
-INSERT INTO usuarios (id_usuario, id_rol, identificacion, nombres_completos, correo_electronico, password_hash, activo) VALUES
-    ('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11', 1, '1710000001', 'Administrador General IoT', 'admin@smartwater.local', 'hash_admin', 1),
-    ('b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22', 2, '1710000002', 'Técnico de Red LoRaWAN', 'tecnico@smartwater.local', 'hash_tecnico', 1),
-    ('c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33', 3, '1710000003', 'Abonado Piloto 01', 'abonado01@smartwater.local', 'hash_abonado', 1);
+cur.executemany(
+    """
+    INSERT INTO usuarios (id_usuario, id_rol, identificacion, nombres_completos, correo_electronico, password_hash, activo)
+    VALUES (?, ?, ?, ?, ?, ?, 1)
+    """,
+    [
+        ("a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11", 1, "1710000001", "Administrador General IoT", "admin@smartwater.local", hash_admin),
+        ("b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22", 2, "1710000002", "Técnico de Red LoRaWAN", "tecnico@smartwater.local", hash_tecnico),
+        ("c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33", 3, "1710000003", "Abonado Piloto 01", "abonado01@smartwater.local", hash_abonado),
+    ],
+)
 
+cur.executescript("""
 INSERT INTO abonados (id_abonado, id_usuario, codigo_abonado, identificacion, apellidos_nombres, sector_zona, direccion_referencia, telefono_contacto) VALUES
     (1, 'c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33', 'AB-001', '1710000003', 'Mendoza Pérez Carlos Alberto', 'Sector Norte', 'Av. Principal y Callejón A, Lote 12', '0991112233'),
     (2, NULL, 'AB-002', '1710000004', 'Gómez Morales Silvia Patricia', 'Sector Centro', 'Calle Sucre e Interoceánica, Predio 45', '0994445566'),
@@ -152,7 +174,7 @@ INSERT INTO alertas (id_medidor, tipo_alerta, severidad, mensaje, valor_detectad
     (3, 'CONSUMO_ELEVADO', 'MEDIA', 'Consumo atípico superior al 150% del promedio de la franja horaria comercial', 4.800, datetime('now', '-1 day'), 1);
 """)
 
-# Insert 24 hourly readings for each meter
+# Insertar 24 lecturas horarias iniciales por medidor
 now = datetime.datetime.now(datetime.timezone.utc)
 for m_id in [1, 2, 3]:
     for i in range(1, 25):
@@ -163,17 +185,19 @@ for m_id in [1, 2, 3]:
         rssi = -105 + (m_id * 3)
         snr = round(7.50 + (m_id * 0.50), 2)
         fcnt = 100 + (24 - i)
-        cur.execute("""
-            INSERT INTO lecturas_medidor 
+        cur.execute(
+            """
+            INSERT INTO lecturas_medidor
             (tiempo_lectura, id_medidor, volumen_acum_m3, caudal_l_min, bateria_mv, rssi_dbm, snr_db, fcnt_uplink, payload_hex)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, '0102030405060708')
-        """, (t, m_id, vol, flow, bat, rssi, snr, fcnt))
+            """,
+            (t, m_id, vol, flow, bat, rssi, snr, fcnt),
+        )
 
 conn.commit()
 
-# Print verification stats
 cur.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
-tables = [r[0] for r in cur.fetchall() if r[0] != 'sqlite_sequence']
+tables = [r[0] for r in cur.fetchall() if r[0] != "sqlite_sequence"]
 print(f"Created {len(tables)} tables: {tables}")
 for t in tables:
     cur.execute(f"SELECT COUNT(*) FROM {t}")

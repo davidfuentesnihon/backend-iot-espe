@@ -1,0 +1,9 @@
+2026-11-20 23:55:56 [INFO] API_REST_START   | Servidor activo en http://localhost:34289
+2026-11-20 23:55:56 [PASS] CP-01 POST /api/v1/auth/login     | HTTP 200 | Rol=ADMINISTRADOR | JWT emitido
+2026-11-20 23:55:56 [PASS] CP-02 POST /api/v1/auth/login     | HTTP 401 | Credenciales invalidas rechazadas
+2026-11-20 23:55:56 [PASS] CP-03 GET  /api/v1/medidores      | HTTP 401 | Acceso sin token bloqueado
+2026-11-20 23:55:56 [PASS] CP-04 POST /api/v1/medidores      | HTTP 403 | Rol USUARIO_FINAL sin permisos
+2026-11-20 23:55:56 [PASS] CP-05 GET  /api/v1/medidores      | HTTP 200 | Usuario piloto ve 1 medidor propio
+2026-11-20 23:55:56 [PASS] CP-06 GET  /api/v1/medidores      | HTTP 200 | Administrador lista 3 medidores
+2026-11-20 23:55:56 [PASS] CP-07 POST /api/v1/abonados       | HTTP 201 | Abonado AB-004 creado con exito
+2026-11-20 23:55:56 [INFO] RESUMEN_PRUEBAS  | Total: 7 | Aprobadas: 7 | Fallidas: 0

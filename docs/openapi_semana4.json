@@ -1,0 +1,152 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Smart Water IoT API REST - Uyumbicho (ESPE)",
+    "version": "1.0.0",
+    "description": "Especificación OpenAPI 3.0 de la capa de servicios REST, autenticación JWT HS256 y control de acceso por roles (Actividad 8 - Semana 4, Proyecto EE-GP-0063-2026)."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080",
+      "description": "Servidor local de desarrollo Backend IoT"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/auth/login": {
+      "post": {
+        "summary": "Iniciar sesión y emitir token JWT HS256",
+        "tags": ["Autenticación"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["correo_electronico", "password"],
+                "properties": {
+                  "correo_electronico": { "type": "string", "example": "admin@smartwater.local" },
+                  "password": { "type": "string", "example": "Admin2026!" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Autenticación exitosa con token JWT válido por 8 horas." },
+          "401": { "description": "Credenciales inválidas o usuario inactivo." }
+        }
+      }
+    },
+    "/api/v1/auth/perfil": {
+      "get": {
+        "summary": "Consultar perfil del usuario autenticado",
+        "tags": ["Autenticación"],
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Datos del perfil y nivel de acceso." },
+          "401": { "description": "Token ausente, inválido o expirado." }
+        }
+      }
+    },
+    "/api/v1/roles": {
+      "get": {
+        "summary": "Listar catálogo de roles (Solo ADMINISTRADOR)",
+        "tags": ["Roles y Usuarios"],
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Listado de roles." },
+          "403": { "description": "Acceso denegado por rol." }
+        }
+      }
+    },
+    "/api/v1/usuarios": {
+      "get": {
+        "summary": "Listar usuarios registrados (Solo ADMINISTRADOR)",
+        "tags": ["Roles y Usuarios"],
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Listado de usuarios sin hashes de contraseña." },
+          "403": { "description": "Acceso denegado por rol." }
+        }
+      },
+      "post": {
+        "summary": "Crear nuevo usuario con contraseña cifrada PBKDF2-SHA256 (Solo ADMINISTRADOR)",
+        "tags": ["Roles y Usuarios"],
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "201": { "description": "Usuario registrado exitosamente." },
+          "403": { "description": "Acceso denegado por rol." }
+        }
+      }
+    },
+    "/api/v1/abonados": {
+      "get": {
+        "summary": "Listar padrón de abonados (ADMINISTRADOR / OPERADOR_TECNICO)",
+        "tags": ["Abonados"],
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Padrón de abonados." },
+          "403": { "description": "Acceso denegado por rol." }
+        }
+      },
+      "post": {
+        "summary": "Registrar nuevo abonado (Solo ADMINISTRADOR)",
+        "tags": ["Abonados"],
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "201": { "description": "Abonado creado exitosamente." },
+          "403": { "description": "Acceso denegado por rol." }
+        }
+      }
+    },
+    "/api/v1/medidores": {
+      "get": {
+        "summary": "Listar medidores inteligentes (filtrado automático para USUARIO_FINAL)",
+        "tags": ["Medidores"],
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Listado de medidores autorizados." },
+          "401": { "description": "Token requerido." }
+        }
+      },
+      "post": {
+        "summary": "Registrar nuevo medidor georreferenciado (Solo ADMINISTRADOR)",
+        "tags": ["Medidores"],
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "201": { "description": "Medidor registrado exitosamente." },
+          "403": { "description": "Acceso denegado por rol." }
+        }
+      }
+    },
+    "/api/v1/medidores/{id}": {
+      "put": {
+        "summary": "Actualizar tarifa, coordenadas o estado operativo de un medidor (Solo ADMINISTRADOR)",
+        "tags": ["Medidores"],
+        "security": [{ "BearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Medidor actualizado correctamente." },
+          "403": { "description": "Acceso denegado por rol." },
+          "404": { "description": "Medidor no encontrado." }
+        }
+      }
+    }
+  }
+}
