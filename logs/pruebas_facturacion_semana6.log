@@ -1,0 +1,9 @@
+2026-12-05 18:25:10 [INFO] MOTOR_FACTURA | Inicio suite pruebas unitarias e integrales Backend IoT v1.0
+2026-12-05 18:25:10 [PASS] PU-01 RESIDENCIAL_BASE (12.40 m3 <= 15) | Base=$3.50 | Exceso=$0.00 | Total=$3.50
+2026-12-05 18:25:10 [PASS] PU-02 RESIDENCIAL_BASE (21.80 m3)       | Base=$3.50 | Exceso=$1.70 | Total=$5.20
+2026-12-05 18:25:10 [PASS] PU-03 COMERCIAL_ESTANDAR (19.60 m3)     | Base=$6.00 | Exceso=$2.53 | Total=$8.53
+2026-12-05 18:25:10 [PASS] PU-04 OFICIAL_COMUNITARIA redondeo exacto | Exceso=$0.47 | Total=$2.97
+2026-12-05 18:25:10 [PASS] PI-01 POST /api/v1/facturacion/cierre-mensual | HTTP 201 | Prefacturas=3 | Total=$17.23 USD
+2026-12-05 18:25:10 [PASS] PI-02 Bloqueo cierre duplicado 2026-11 | HTTP 409 Conflict
+2026-12-05 18:25:10 [PASS] PI-03 GET /api/v1/facturacion/prefacturas?periodo=2026-11 | HTTP 200 | Consolidado verificado (7/7 PASS)
+2026-12-05 18:25:10 [INFO] RESUMEN_SEMANA6 | Total pruebas: 7 | Aprobadas: 7 | Fallidas: 0

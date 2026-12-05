@@ -1,0 +1,8 @@
+2026-12-05 18:25:09 [INFO] MOTOR_CONSUMO | Conexion activa con smart_water_iot_local.sqlite
+2026-12-05 18:25:09 [PASS] CP-01 GET /api/v1/consumo/medidores/1/resumen   | HTTP 200 | Diario=0.5600 m3 | Semanal=3.3000 m3 | Mensual=12.4000 m3
+2026-12-05 18:25:09 [PASS] CP-02 GET /api/v1/consumo/medidores/1/historico | HTTP 200 | Registros=9
+2026-12-05 18:25:09 [PASS] CP-03 POST /api/v1/alertas/evaluar | HTTP 200 | FUGA_NOCTURNA (0.66 L/min)
+2026-12-05 18:25:09 [PASS] CP-04 POST /api/v1/alertas/evaluar | HTTP 200 | CONSUMO_ANOMALO (2.45 m3)
+2026-12-05 18:25:09 [PASS] CP-05 POST /api/v1/alertas/evaluar | HTTP 200 | INACTIVIDAD_NODO (46.0 h)
+2026-12-05 18:25:09 [PASS] CP-06 GET /api/v1/alertas?resuelta=false | HTTP 200 | Alertas activas=5
+2026-12-05 18:25:09 [INFO] RESUMEN_SEMANA5 | Total pruebas: 6 | Aprobadas: 6 | Fallidas: 0

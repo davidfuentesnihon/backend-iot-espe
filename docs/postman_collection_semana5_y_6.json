@@ -1,0 +1,122 @@
+{
+  "info": {
+    "name": "Smart Water IoT API - Semanas 5 y 6 (Consumo, Alertas y Facturacion)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "jwt_token",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Semana 5 - Consumo y Alertas",
+      "item": [
+        {
+          "name": "Resumen Consumo Medidor 1",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/consumo/medidores/1/resumen?fecha_ref=2026-11-27T08:00:00Z"
+          }
+        },
+        {
+          "name": "Historico Medidor 1",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/consumo/medidores/1/historico?fecha_inicio=2026-11-01T00:00:00&fecha_fin=2026-11-27T23:59:59"
+          }
+        },
+        {
+          "name": "Evaluar Reglas de Alertas",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"fecha_ref\": \"2026-11-27T08:00:00+00:00\", \"dia_evaluar\": \"2026-11-26\"}"
+            },
+            "url": "{{base_url}}/api/v1/alertas/evaluar"
+          }
+        },
+        {
+          "name": "Listar Alertas Activas",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/alertas?resuelta=false"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Semana 6 - Facturacion y Cierre Mensual",
+      "item": [
+        {
+          "name": "Ejecutar Cierre Mensual 2026-11",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"periodo_anio_mes\": \"2026-11\"}"
+            },
+            "url": "{{base_url}}/api/v1/facturacion/cierre-mensual"
+          }
+        },
+        {
+          "name": "Consultar Prefacturas 2026-11",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{jwt_token}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/facturacion/prefacturas?periodo=2026-11"
+          }
+        }
+      ]
+    }
+  ]
+}

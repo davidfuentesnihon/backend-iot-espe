@@ -1,0 +1,63 @@
+{
+  "medidor": "MED-PILOTO-01",
+  "agregacion": {
+    "diario": {
+      "lecturas": 5,
+      "volumen_ini_m3": 21.65,
+      "volumen_fin_m3": 22.21,
+      "consumo_m3": 0.56,
+      "caudal_prom_l_min": 0.446,
+      "caudal_max_l_min": 0.67
+    },
+    "semanal": {
+      "lecturas": 7,
+      "volumen_ini_m3": 19.1,
+      "volumen_fin_m3": 22.4,
+      "consumo_m3": 3.3,
+      "caudal_prom_l_min": 0.676,
+      "caudal_max_l_min": 1.35
+    },
+    "mensual": {
+      "lecturas": 9,
+      "volumen_ini_m3": 10.0,
+      "volumen_fin_m3": 22.4,
+      "consumo_m3": 12.4,
+      "caudal_prom_l_min": 0.778,
+      "caudal_max_l_min": 1.42
+    }
+  },
+  "alertas_generadas_semana5": [
+    {
+      "id_alerta": 3,
+      "id_medidor": 1,
+      "tipo_alerta": "FUGA_NOCTURNA",
+      "severidad": "ALTA",
+      "valor_detectado": 0.66,
+      "mensaje": "Flujo continuo nocturno detectado en MED-PILOTO-01 (3 horas consecutivas)"
+    },
+    {
+      "id_alerta": 4,
+      "id_medidor": 2,
+      "tipo_alerta": "CONSUMO_ANOMALO",
+      "severidad": "MEDIA",
+      "valor_detectado": 2.45,
+      "mensaje": "Consumo diario atipico en MED-PILOTO-02: 2.450 m3 supera umbral de 2.000 m3"
+    },
+    {
+      "id_alerta": 5,
+      "id_medidor": 3,
+      "tipo_alerta": "INACTIVIDAD_NODO",
+      "severidad": "CRITICA",
+      "valor_detectado": 46.0,
+      "mensaje": "Nodo MED-PILOTO-03 sin transmision durante 46.0 horas"
+    },
+    {
+      "id_alerta": 6,
+      "id_medidor": 3,
+      "tipo_alerta": "BATERIA_BAJA",
+      "severidad": "MEDIA",
+      "valor_detectado": 3180.0,
+      "mensaje": "Voltaje de bateria bajo en MED-PILOTO-03: 3180 mV"
+    }
+  ]
+}

@@ -10,7 +10,9 @@ import sqlite3
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs
+import consumo_alertas_iot
+import facturacion_iot
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.getenv(
@@ -136,6 +138,20 @@ class SmartWaterAPIHandler(BaseHTTPRequestHandler):
             return None
         return claims
 
+
+    def _puede_ver_medidor(self, conn, claims: dict, id_medidor: int) -> bool:
+        if claims["rol"] in ("ADMINISTRADOR", "OPERADOR_TECNICO"):
+            return True
+        row = conn.execute(
+            """
+            SELECT m.id_medidor FROM medidores m
+            JOIN abonados a ON m.id_abonado = a.id_abonado
+            WHERE m.id_medidor = ? AND a.id_usuario = ?
+            """,
+            (id_medidor, claims["sub"]),
+        ).fetchone()
+        return row is not None
+
     def do_OPTIONS(self):
         self._send_json(200, {"status": "ok"})
 
@@ -143,7 +159,7 @@ class SmartWaterAPIHandler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path.rstrip("/")
 
         if path == "/api/v1/health":
-            self._send_json(200, {"status": "ok", "servicio": "Smart Water IoT API REST - Semana 4"})
+            self._send_json(200, {"status": "ok", "servicio": "Smart Water IoT API REST v1.0 (Semanas 4, 5 y 6)"})
             return
 
         if path == "/api/v1/auth/perfil":
@@ -239,6 +255,120 @@ class SmartWaterAPIHandler(BaseHTTPRequestHandler):
                         """
                     ).fetchall()
             self._send_json(200, {"total": len(rows), "medidores": [dict(r) for r in rows]})
+            return
+
+
+        qs = parse_qs(urlparse(self.path).query)
+
+        # --- SEMANA 5: CONSUMO Y ALERTAS ---
+        match_res = re.match(r"^/api/v1/consumo/medidores/(\d+)/resumen$", path)
+        if match_res:
+            claims = self._autenticar(roles_permitidos=["ADMINISTRADOR", "OPERADOR_TECNICO", "USUARIO_FINAL"])
+            if not claims:
+                return
+            id_med = int(match_res.group(1))
+            fecha_ref = qs.get("fecha_ref", [None])[0]
+            with get_db_connection() as conn:
+                if not self._puede_ver_medidor(conn, claims, id_med):
+                    self._send_json(403, {"error": "Forbidden", "mensaje": "Acceso restringido a su medidor asignado."})
+                    return
+                resumen = consumo_alertas_iot.obtener_resumen_consumo(conn, id_med, fecha_ref)
+                if not resumen:
+                    self._send_json(404, {"error": "Not Found", "mensaje": "Medidor no encontrado."})
+                    return
+            self._send_json(200, resumen)
+            return
+
+        match_hist = re.match(r"^/api/v1/consumo/medidores/(\d+)/historico$", path)
+        if match_hist:
+            claims = self._autenticar(roles_permitidos=["ADMINISTRADOR", "OPERADOR_TECNICO", "USUARIO_FINAL"])
+            if not claims:
+                return
+            id_med = int(match_hist.group(1))
+            f_ini = qs.get("fecha_inicio", [None])[0]
+            f_fin = qs.get("fecha_fin", [None])[0]
+            with get_db_connection() as conn:
+                if not self._puede_ver_medidor(conn, claims, id_med):
+                    self._send_json(403, {"error": "Forbidden", "mensaje": "Acceso restringido a su medidor asignado."})
+                    return
+                lecturas = consumo_alertas_iot.obtener_historico_lecturas(conn, id_med, f_ini, f_fin)
+            self._send_json(200, {"id_medidor": id_med, "total_registros": len(lecturas), "lecturas": lecturas})
+            return
+
+        if path == "/api/v1/alertas":
+            claims = self._autenticar(roles_permitidos=["ADMINISTRADOR", "OPERADOR_TECNICO", "USUARIO_FINAL"])
+            if not claims:
+                return
+            resuelta_param = qs.get("resuelta", [None])[0]
+            with get_db_connection() as conn:
+                query = """
+                    SELECT al.id_alerta, al.id_medidor, m.codigo_medidor, al.tipo_alerta,
+                           al.severidad, al.mensaje, al.valor_detectado, al.fecha_generacion, al.resuelta
+                    FROM alertas al
+                    JOIN medidores m ON al.id_medidor = m.id_medidor
+                    JOIN abonados a ON m.id_abonado = a.id_abonado
+                    WHERE 1=1
+                """
+                params = []
+                if claims["rol"] == "USUARIO_FINAL":
+                    query += " AND a.id_usuario = ?"
+                    params.append(claims["sub"])
+                if resuelta_param in ("0", "false", "False"):
+                    query += " AND al.resuelta = 0"
+                elif resuelta_param in ("1", "true", "True"):
+                    query += " AND al.resuelta = 1"
+                query += " ORDER BY al.id_alerta DESC"
+                rows = conn.execute(query, params).fetchall()
+            self._send_json(200, {"total": len(rows), "alertas": [dict(r) for r in rows]})
+            return
+
+        # --- SEMANA 6: FACTURACION ---
+        if path == "/api/v1/facturacion/prefacturas":
+            if not self._autenticar(roles_permitidos=["ADMINISTRADOR", "OPERADOR_TECNICO"]):
+                return
+            periodo = qs.get("periodo", [None])[0]
+            with get_db_connection() as conn:
+                query = """
+                    SELECT p.id_prefactura, p.periodo_anio_mes, m.codigo_medidor, a.codigo_abonado,
+                           t.categoria AS tarifa, p.lectura_ini_m3, p.lectura_fin_m3, p.consumo_m3,
+                           p.subtotal_base_usd, p.subtotal_exceso_usd, p.total_pagar_usd, p.estado_pago
+                    FROM prefacturas p
+                    JOIN medidores m ON p.id_medidor = m.id_medidor
+                    JOIN abonados a ON p.id_abonado = a.id_abonado
+                    JOIN parametros_tarifarios t ON p.id_tarifa = t.id_tarifa
+                    WHERE 1=1
+                """
+                params = []
+                if periodo:
+                    query += " AND p.periodo_anio_mes = ?"
+                    params.append(periodo)
+                query += " ORDER BY p.id_prefactura ASC"
+                rows = conn.execute(query, params).fetchall()
+            self._send_json(200, {"total": len(rows), "prefacturas": [dict(r) for r in rows]})
+            return
+
+        match_pf = re.match(r"^/api/v1/facturacion/medidores/(\d+)/prefacturas$", path)
+        if match_pf:
+            claims = self._autenticar(roles_permitidos=["ADMINISTRADOR", "OPERADOR_TECNICO", "USUARIO_FINAL"])
+            if not claims:
+                return
+            id_med = int(match_pf.group(1))
+            with get_db_connection() as conn:
+                if not self._puede_ver_medidor(conn, claims, id_med):
+                    self._send_json(403, {"error": "Forbidden", "mensaje": "Acceso restringido a su medidor asignado."})
+                    return
+                rows = conn.execute(
+                    """
+                    SELECT p.id_prefactura, p.periodo_anio_mes, p.lectura_ini_m3, p.lectura_fin_m3,
+                           p.consumo_m3, p.subtotal_base_usd, p.subtotal_exceso_usd,
+                           p.total_pagar_usd, p.estado_pago
+                    FROM prefacturas p
+                    WHERE p.id_medidor = ?
+                    ORDER BY p.periodo_anio_mes DESC
+                    """,
+                    (id_med,),
+                ).fetchall()
+            self._send_json(200, {"id_medidor": id_med, "total": len(rows), "prefacturas": [dict(r) for r in rows]})
             return
 
         self._send_json(404, {"error": "Not Found", "mensaje": f"Ruta no encontrada: {path}"})
@@ -423,6 +553,37 @@ class SmartWaterAPIHandler(BaseHTTPRequestHandler):
             )
             return
 
+
+        # --- SEMANA 5: EVALUAR ALERTAS ---
+        if path == "/api/v1/alertas/evaluar":
+            if not self._autenticar(roles_permitidos=["ADMINISTRADOR", "OPERADOR_TECNICO"]):
+                return
+            with get_db_connection() as conn:
+                nuevas = consumo_alertas_iot.evaluar_reglas_alertas(
+                    conn,
+                    fecha_ref_iso=body.get("fecha_ref"),
+                    dia_evaluar=body.get("dia_evaluar"),
+                )
+            self._send_json(200, {"alertas_generadas": len(nuevas), "detalle": nuevas})
+            return
+
+        # --- SEMANA 6: CIERRE MENSUAL ---
+        if path == "/api/v1/facturacion/cierre-mensual":
+            if not self._autenticar(roles_permitidos=["ADMINISTRADOR"]):
+                return
+            periodo = body.get("periodo_anio_mes")
+            if not periodo or not re.match(r"^\d{4}-\d{2}$", periodo):
+                self._send_json(400, {"error": "Bad Request", "mensaje": "Debe enviar periodo_anio_mes en formato AAAA-MM."})
+                return
+            try:
+                with get_db_connection() as conn:
+                    res = facturacion_iot.ejecutar_cierre_mensual(conn, periodo)
+            except sqlite3.IntegrityError as exc:
+                self._send_json(409, {"error": "Conflict", "mensaje": str(exc)})
+                return
+            self._send_json(201, res)
+            return
+
         self._send_json(404, {"error": "Not Found", "mensaje": f"Ruta no encontrada: {path}"})
 
     def do_PUT(self):
@@ -452,6 +613,39 @@ class SmartWaterAPIHandler(BaseHTTPRequestHandler):
                     self._send_json(404, {"error": "Not Found", "mensaje": "Medidor no encontrado."})
                     return
             self._send_json(200, {"mensaje": "Medidor actualizado correctamente.", "id_medidor": id_medidor})
+            return
+
+
+        match_al = re.match(r"^/api/v1/alertas/(\d+)/resolver$", path)
+        if match_al:
+            if not self._autenticar(roles_permitidos=["ADMINISTRADOR", "OPERADOR_TECNICO"]):
+                return
+            id_al = int(match_al.group(1))
+            with get_db_connection() as conn:
+                cur = conn.execute("UPDATE alertas SET resuelta = 1 WHERE id_alerta = ?", (id_al,))
+                conn.commit()
+                if cur.rowcount == 0:
+                    self._send_json(404, {"error": "Not Found", "mensaje": "Alerta no encontrada."})
+                    return
+            self._send_json(200, {"mensaje": "Alerta marcada como resuelta.", "id_alerta": id_al})
+            return
+
+        match_pf_est = re.match(r"^/api/v1/facturacion/prefacturas/(\d+)/estado$", path)
+        if match_pf_est:
+            if not self._autenticar(roles_permitidos=["ADMINISTRADOR"]):
+                return
+            id_pf = int(match_pf_est.group(1))
+            estado = body.get("estado_pago", "").upper()
+            if estado not in ("PENDIENTE", "PAGADA", "ANULADA"):
+                self._send_json(400, {"error": "Bad Request", "mensaje": "Estado invalido (PENDIENTE, PAGADA o ANULADA)."})
+                return
+            with get_db_connection() as conn:
+                cur = conn.execute("UPDATE prefacturas SET estado_pago = ? WHERE id_prefactura = ?", (estado, id_pf))
+                conn.commit()
+                if cur.rowcount == 0:
+                    self._send_json(404, {"error": "Not Found", "mensaje": "Prefactura no encontrada."})
+                    return
+            self._send_json(200, {"mensaje": "Estado actualizado.", "id_prefactura": id_pf, "estado_pago": estado})
             return
 
         self._send_json(404, {"error": "Not Found", "mensaje": f"Ruta no encontrada: {path}"})
